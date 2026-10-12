@@ -2,11 +2,11 @@
  * GTFS validation against a transport-validator daemon
  * (https://github.com/etalab/transport-validator).
  *
- * A dedicated axios instance is used on purpose: the processing context's axios
- * is pre-authenticated against data-fair and would leak the x-apiKey header to
- * a third-party service.
+ * The validator URL is chosen by the user: the request goes through the processing
+ * context's axios, which refuses non public addresses (SSRF protection) and only
+ * sends its data-fair API key to data-fair URLs.
  */
-import axios from 'axios'
+import type { AxiosInstance } from 'axios'
 import type { LogFunctions } from '@data-fair/lib-common-types/processings.js'
 import fs from 'fs-extra'
 
@@ -58,7 +58,7 @@ export interface ValidationSummary {
  * POST the archive to the validator and return its JSON result.
  * The request can be aborted while in flight through the optional signal.
  */
-export const validateZip = async (zipPath: string, opts: ValidatorOptions, signal?: AbortSignal): Promise<ValidatorResult> => {
+export const validateZip = async (zipPath: string, opts: ValidatorOptions, axios: AxiosInstance, signal?: AbortSignal): Promise<ValidatorResult> => {
   const res = await axios.post<ValidatorResult>(opts.validatorUrl, fs.createReadStream(zipPath), {
     headers: { 'content-type': 'application/zip' },
     params: opts.maxIssues ? { max_issues: opts.maxIssues } : undefined,

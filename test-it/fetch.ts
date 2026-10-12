@@ -1,6 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { describe, it } from 'node:test'
-import { fetchFTP, fetchFile, ftpAccessOptions, FileNotFoundError } from '../lib/fetch.ts'
+import os from 'node:os'
+import path from 'node:path'
+import fs from 'fs-extra'
+import { removeSymlinks } from '../lib/download.ts'
+import { connectFTP, connectSFTP, fetchFTP, fetchFile, ftpAccessOptions, FileNotFoundError } from '../lib/fetch.ts'
 
 describe('ftpAccessOptions', () => {
   it('ftp sans identifiants veut dire anonyme', () => {
@@ -85,5 +89,30 @@ describe('fetchFile', () => {
       () => fetchFile(new URL('gopher://example.fr/gtfs.zip'), {}, '/tmp/gtfs.zip', {} as any),
       /FTP, FTPS et SFTP/
     )
+  })
+})
+
+describe('protection SSRF', () => {
+  it('refuse un hôte FTP non public', async () => {
+    await assert.rejects(() => connectFTP(new URL('ftp://127.0.0.1/gtfs.zip'), {}), { name: 'SsrfError' })
+    await assert.rejects(() => connectFTP(new URL('ftps://[::1]/gtfs.zip'), {}), { name: 'SsrfError' })
+  })
+
+  it('refuse un hôte SFTP non public', async () => {
+    await assert.rejects(() => connectSFTP(new URL('sftp://169.254.169.254/gtfs.zip'), {}), { name: 'SsrfError' })
+  })
+})
+
+describe('removeSymlinks', () => {
+  it('supprime les liens symboliques extraits d\'une archive et garde les fichiers', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gtfs-symlinks-'))
+    try {
+      await fs.writeFile(path.join(dir, 'routes.txt'), 'route_id\n')
+      await fs.symlink('/etc/hostname', path.join(dir, 'stops.txt'))
+      await removeSymlinks(dir)
+      assert.deepEqual(await fs.readdir(dir), ['routes.txt'])
+    } finally {
+      await fs.remove(dir)
+    }
   })
 })

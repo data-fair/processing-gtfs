@@ -171,7 +171,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
       result = await validateZip(zipPath, {
         validatorUrl: config.validatorUrl ?? DEFAULT_VALIDATOR_URL,
         maxIssues: config.maxIssues
-      }, validateController.signal)
+      }, axios, validateController.signal)
     } catch (err: any) {
       if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') throw new Error('Traitement interrompu.')
       throw err

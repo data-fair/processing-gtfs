@@ -1,9 +1,11 @@
 import type { AxiosInstance, AxiosRequestConfig } from 'axios'
+import net from 'node:net'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import fs from 'fs-extra'
 import SFTPClient from 'ssh2-sftp-client'
 import { Client as FTPClient } from 'basic-ftp'
+import { resolvePublicAddress } from '@data-fair/lib-node/ssrf.js'
 
 /**
  * Credentials resolved from the secrets store, never read straight from the config.
@@ -42,7 +44,8 @@ export const fetchHTTP = async (url: URL, credentials: SourceCredentials, tmpFil
 export const connectSFTP = async (url: URL, credentials: SourceCredentials): Promise<SFTPClient> => {
   const sftp = new SFTPClient()
   await sftp.connect({
-    host: url.hostname,
+    // the host is chosen by the user: connect to its checked public address (SSRF protection)
+    host: await resolvePublicAddress(url.hostname),
     port: url.port ? Number(url.port) : undefined,
     username: credentials.username,
     password: credentials.password,
@@ -100,7 +103,17 @@ export const ftpAccessOptions = (url: URL, credentials: SourceCredentials): FTPA
 export const connectFTP = async (url: URL, credentials: SourceCredentials): Promise<FTPClient> => {
   const client = new FTPClient(30000)
   const { host, port, user, password, secure } = ftpAccessOptions(url, credentials)
-  await client.access({ host, port, user, password, secure })
+  // the host is chosen by the user: connect to its checked public address (SSRF protection),
+  // keep the host name for TLS. basic-ftp keeps the data connections on the control host by default
+  const bareHost = host.replace(/^\[(.*)\]$/, '$1')
+  await client.access({
+    host: await resolvePublicAddress(host),
+    port,
+    user,
+    password,
+    secure,
+    secureOptions: net.isIP(bareHost) ? undefined : { servername: bareHost }
+  })
   return client
 }
 

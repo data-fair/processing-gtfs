@@ -49,6 +49,16 @@ export const fetchZip = async (
 }
 
 /**
+ * unzip restores the symbolic links stored in an archive: a "stops.txt" link to any
+ * file of the worker would be read and published as GTFS data. Remove them.
+ */
+export const removeSymlinks = async (dir: string): Promise<void> => {
+  for (const f of await fs.readdir(dir)) {
+    if ((await fs.lstat(path.join(dir, f))).isSymbolicLink()) await fs.remove(path.join(dir, f))
+  }
+}
+
+/**
  * Extract the archive into a flat directory holding the GTFS .txt files.
  */
 export const extractZip = async (zipPath: string, tmpDir: string, log: LogFunctions): Promise<string> => {
@@ -56,6 +66,7 @@ export const extractZip = async (zipPath: string, tmpDir: string, log: LogFuncti
   await fs.ensureDir(gtfsDir)
   // -j flattens: some feeds nest their .txt files in a folder inside the archive
   await runCommand('unzip', ['-o', '-j', zipPath, '-d', gtfsDir])
+  await removeSymlinks(gtfsDir)
 
   const files = (await fs.readdir(gtfsDir)).filter(f => f.endsWith('.txt'))
   if (!files.length) throw new Error('L\'archive ne contient aucun fichier GTFS (.txt).')

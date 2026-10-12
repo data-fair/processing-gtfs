@@ -33,6 +33,7 @@
   },
   "homepage": "https://github.com/data-fair/processing-gtfs#readme",
   "dependencies": {
+    "@data-fair/lib-node": "^2.15.0",
     "axios": "^1.7.9",
     "basic-ftp": "^6.2.1",
     "csv": "^6.3.6",

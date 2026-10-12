@@ -4,6 +4,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'fs-extra'
+import axios from 'axios'
 import { DEFAULT_VALIDATOR_URL, logValidation, summarize, validateZip, type ValidatorResult } from '../lib/validate.ts'
 import fixture from './resources/validator-result.json' with { type: 'json' }
 
@@ -78,13 +79,13 @@ describe('validateZip', () => {
   })
 
   it('envoie l\'archive en POST et retourne le résultat du validateur', async () => {
-    const result = await validateZip(zipPath, { validatorUrl: url, maxIssues: 1000 })
+    const result = await validateZip(zipPath, { validatorUrl: url, maxIssues: 1000 }, axios)
     assert.deepEqual(result, fixture)
   })
 
   it('propage l\'erreur du validateur', async () => {
     await assert.rejects(
-      () => validateZip(zipPath, { validatorUrl: url }),
+      () => validateZip(zipPath, { validatorUrl: url }, axios),
       /400/
     )
   })
