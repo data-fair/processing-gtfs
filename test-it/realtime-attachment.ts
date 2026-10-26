@@ -37,6 +37,8 @@ describe('pièce jointe GTFS-RT', () => {
     const rt = attachments.find((a: any) => a.name === REALTIME_ATTACHMENT_NAME)
     assert.equal(rt.type, 'remoteFile')
     assert.equal(rt.targetUrl, 'https://exemple.invalid/rt')
+    // le titre saisi par l'utilisateur est conservé
+    assert.equal(rt.title, 'ancien titre')
     // la pièce jointe fichier est conservée telle quelle
     assert.deepEqual(attachments.find((a: any) => a.name === 'gtfs.zip'), { type: 'file', name: 'gtfs.zip', title: 'gtfs.zip' })
   })
@@ -52,6 +54,7 @@ describe('pièce jointe GTFS-RT', () => {
 
     assert.equal(patches[0].attachments.length, 1)
     assert.equal(patches[0].attachments[0].targetUrl, 'https://exemple.invalid/rt')
+    assert.equal(patches[0].attachments[0].title, 'Flux GTFS-RT (VehiclePositions)')
   })
 
   it('échoue avec un message lisible si data-fair refuse le patch', async () => {

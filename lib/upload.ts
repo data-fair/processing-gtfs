@@ -149,7 +149,8 @@ export const uploadAttachments = async (axios: AxiosInstance, ref: DatasetRef, f
         size: response.data.size,
         mimetype: response.data.mimetype,
         updatedAt: response.data.updatedAt,
-        title: name
+        // keep a title the user set on the dataset page
+        title: previous.title || name
       })
       await axios.patch(`api/v1/datasets/${ref.id}`, { attachments })
     } catch (err: any) {
@@ -168,12 +169,15 @@ export const uploadRealtimeAttachment = async (axios: AxiosInstance, ref: Datase
   await log.info(`Déclaration du flux temps réel ${url} comme pièce jointe distante ${name}`)
   try {
     const dataset = (await axios.get(`api/v1/datasets/${ref.id}`)).data
-    const attachments = (dataset.attachments ?? []).filter((a: any) => a.name !== name)
+    const attachments = dataset.attachments ?? []
+    const index = attachments.findIndex((a: any) => a.name === name)
+    const previous = index >= 0 ? attachments.splice(index, 1).pop() : {}
     attachments.push({
+      ...previous,
       type: 'remoteFile',
       name,
       targetUrl: url,
-      title: 'Flux GTFS-RT (VehiclePositions)'
+      title: previous.title || 'Flux GTFS-RT (VehiclePositions)'
     })
     await axios.patch(`api/v1/datasets/${ref.id}`, { attachments })
   } catch (err: any) {
