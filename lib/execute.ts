@@ -7,7 +7,7 @@ import { hasFile, loadCalendar, loadFrequencies, loadRoutes, loadStops, loadTrip
 import { buildStopTimesIndex, writeStopTimes } from './gtfs/stop-times.ts'
 import { writeStops } from './gtfs/stops.ts'
 import { writeShapes } from './gtfs/shapes.ts'
-import { RESOURCE_FILES, RESOURCE_KEYS, RESOURCE_TITLES, SCHEMAS, type ResourceKey } from './schemas.ts'
+import { RESOURCE_FILES, RESOURCE_KEYS, RESOURCE_LOG_NAMES, SCHEMAS, type ResourceKey } from './schemas.ts'
 import {
   assertDatasetExists,
   createDataDataset,
@@ -33,7 +33,7 @@ export const stop = async () => {
 }
 
 const throwIfStopped = () => {
-  if (shouldBeStopped) throw new Error('Traitement interrompu.')
+  if (shouldBeStopped) throw new Error('Processing interrupted.')
 }
 
 const DATA_KEYS = ['stops', 'stop-times', 'shapes'] as const
@@ -119,8 +119,8 @@ export const migrateLegacyConfig = async (
   // the presence of the list says nothing: what matters is whether a line carries a jeu
   if (refsFromConfig(config.datasets).length || !config.dataset?.id) return null
 
-  await log.step('Migration de la configuration')
-  await log.warning("Configuration héritée de la version précédente : les jeux de données sont retrouvés à partir de l'identifiant du jeu de métadonnées.")
+  await log.step('Configuration migration')
+  await log.warning('Configuration inherited from the previous version: the datasets are found from the id of the metadata dataset.')
 
   const refs: DatasetRef[] = []
   for (const [key, suffix] of LEGACY_SUFFIXES) {
@@ -128,10 +128,10 @@ export const migrateLegacyConfig = async (
     try {
       const live = (await axios.get(`api/v1/datasets/${id}`)).data
       refs.push({ key, id, title: live.title || id })
-      await log.info(`${RESOURCE_TITLES[key]} : ${id}`)
+      await log.info(`${RESOURCE_LOG_NAMES[key]}: ${id}`)
     } catch (err: any) {
       if (errorStatus(err) === 404) {
-        await log.info(`${RESOURCE_TITLES[key]} : aucun jeu "${id}", ignoré`)
+        await log.info(`${RESOURCE_LOG_NAMES[key]}: no dataset "${id}", skipped`)
         continue
       }
       throw new Error(describeError(err))
@@ -139,11 +139,11 @@ export const migrateLegacyConfig = async (
   }
 
   if (!refs.length) {
-    throw new Error(`Aucun jeu de données n'a été retrouvé à partir de "${config.dataset.id}". Configurez les jeux à mettre à jour à la main.`)
+    throw new Error(`No dataset was found from "${config.dataset.id}". Configure the datasets to update by hand.`)
   }
 
   await patchConfig({ datasetMode: 'update', datasets: datasetsFromRefs(refs), dataset: undefined } as any)
-  await log.info(`${refs.length} jeux de données repris dans la nouvelle configuration.`)
+  await log.info(`${refs.length} datasets taken over in the new configuration.`)
   return refs
 }
 
@@ -165,7 +165,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   // validate mode: the summary is the whole result, nothing else is produced.
   // import mode: the validation is optional and, with failOnError, blocks the import.
   if (mode === 'validate' || config.validationEnabled !== false) {
-    await log.step('Validation GTFS')
+    await log.step('GTFS validation')
     validateController = new AbortController()
     let result
     try {
@@ -174,7 +174,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
         maxIssues: config.maxIssues
       }, axios, validateController.signal)
     } catch (err: any) {
-      if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') throw new Error('Traitement interrompu.')
+      if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') throw new Error('Processing interrupted.')
       throw err
     } finally {
       validateController = undefined
@@ -186,13 +186,13 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
 
     if (mode === 'validate') {
       if (summary.counts.Fatal > 0) {
-        throw new Error(`Archive GTFS inexploitable : ${summary.counts.Fatal} anomalie(s) fatale(s).`)
+        throw new Error(`Unusable GTFS archive: ${summary.counts.Fatal} fatal issue(s).`)
       }
-      await log.info('Validation terminée.')
+      await log.info('Validation done.')
       return
     }
     if (config.failOnError && (summary.counts.Fatal > 0 || summary.counts.Error > 0)) {
-      throw new Error(`L'archive contient des anomalies bloquantes (${summary.counts.Fatal} fatale(s), ${summary.counts.Error} erreur(s)) : import interrompu (option « échouer sur anomalies » active).`)
+      throw new Error(`The archive contains blocking issues (${summary.counts.Fatal} fatal, ${summary.counts.Error} error(s)): import stopped (option "Fail if the archive contains issues" enabled).`)
     }
   }
 
@@ -205,12 +205,12 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   const wanted = create ? wantedFromResources(config.resources) : configuredRefs.map(r => r.key)
   if (!wanted.length) {
     throw new Error(create
-      ? 'Aucun jeu de données à produire : sélectionnez au moins une donnée.'
-      : 'Aucun jeu de données à mettre à jour : renseignez au moins un rôle.')
+      ? 'No dataset to produce: select at least one data.'
+      : 'No dataset to update: fill in at least one role.')
   }
 
   await log.step('Configuration')
-  await log.info(`Jeux de données à produire : ${wanted.map(k => RESOURCE_TITLES[k]).join(', ')}`)
+  await log.info(`Datasets to produce: ${wanted.map(k => RESOURCE_LOG_NAMES[k]).join(', ')}`)
 
   const gtfsDir = await extractZip(zipPath, tmpDir, log)
   throwIfStopped()
@@ -219,7 +219,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   const produced = new Map<ResourceKey, string>()
 
   if (dataKeys.length) {
-    await log.step('Conversion des fichiers GTFS')
+    await log.step('GTFS files conversion')
     const needStops = dataKeys.includes('stops') || dataKeys.includes('stop-times')
     const wantStopTimes = dataKeys.includes('stop-times')
     const reference: Reference = {
@@ -243,9 +243,9 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
         produced.set('stop-times', out)
       }
     } else if (dataKeys.includes('stop-times')) {
-      throw new Error("Le fichier stop_times.txt est absent de l'archive GTFS, il est nécessaire pour produire les horaires.")
+      throw new Error('stop_times.txt is missing from the GTFS archive, it is required to produce the stop times.')
     } else {
-      await log.warning('stop_times.txt est absent : les arrêts seront produits sans les lignes desservies.')
+      await log.warning('stop_times.txt is missing: the stops are produced without the routes serving them.')
     }
     throwIfStopped()
 
@@ -267,7 +267,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   const refs: DatasetRef[] = []
 
   if (create) {
-    await log.step('Création des jeux de données')
+    await log.step('Datasets creation')
     for (const key of wanted) {
       throwIfStopped()
       const title = datasetTitle(baseDatasetTitle(config), key)
@@ -281,7 +281,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
     // a second family of datasets instead of updating this one
     await patchConfig({ datasetMode: 'update', datasets: datasetsFromRefs(refs) } as any)
   } else {
-    await log.step('Mise à jour des jeux de données')
+    await log.step('Datasets update')
     for (const ref of configuredRefs) {
       throwIfStopped()
       const live = await assertDatasetExists(axios, ref)
@@ -297,7 +297,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
 
   const metadataRef = refs.find(r => r.key === 'metadata')
   if (metadataRef) {
-    await log.step('Pièces jointes')
+    await log.step('Attachments')
     await uploadAttachments(axios, metadataRef, [zipPath], log)
     if (config.realtimeUrl) {
       await uploadRealtimeAttachment(axios, metadataRef, config.realtimeUrl, log)
@@ -305,9 +305,9 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   }
   throwIfStopped()
 
-  await log.step('Jeux liés')
+  await log.step('Related datasets')
   await syncRelatedDatasets(axios, refs, log)
 
   // no cleanup here: the worker creates tmpDir per run and removes it in a finally
-  await log.info('Traitement terminé.')
+  await log.info('Processing done.')
 }

@@ -35,7 +35,7 @@ export const fetchHTTP = async (url: URL, credentials: SourceCredentials, tmpFil
     const res = await axios.get(url.href, opts)
     await pipeline(res.data, fs.createWriteStream(tmpFile))
   } catch (err: any) {
-    if ((err.status ?? err.response?.status) === 404) throw new FileNotFoundError(`Fichier introuvable : ${url.href}`)
+    if ((err.status ?? err.response?.status) === 404) throw new FileNotFoundError(`File not found: ${url.href}`)
     throw err
   }
 }
@@ -63,7 +63,7 @@ export const fetchSFTP = async (url: URL, credentials: SourceCredentials, tmpFil
     await sftp.get(url.pathname, tmpFile)
   } catch (err: any) {
     if (err.message?.includes('no such file') || err.code === 'ENOENT') {
-      throw new FileNotFoundError(`Fichier introuvable : ${url.pathname}`)
+      throw new FileNotFoundError(`File not found: ${url.pathname}`)
     }
     throw err
   } finally {
@@ -126,7 +126,7 @@ export const fetchFTP = async (url: URL, credentials: SourceCredentials, tmpFile
     await client.downloadTo(tmpFile, decodeURIComponent(url.pathname))
   } catch (err: any) {
     if (err.code === 550 || err.message?.includes('550') || err.message?.includes('No such file') || err.message?.includes('not found') || err.code === 'ENOENT') {
-      throw new FileNotFoundError(`Fichier introuvable : ${url.pathname}`)
+      throw new FileNotFoundError(`File not found: ${url.pathname}`)
     }
     throw err
   } finally {
@@ -146,7 +146,7 @@ export const fetchFile = async (url: URL, credentials: SourceCredentials, tmpFil
   } else if (url.protocol === 'ftp:' || url.protocol === 'ftps:') {
     await fetchFTP(url, credentials, tmpFile)
   } else {
-    throw new Error(`Protocole non supporté : "${url.protocol}". Les protocoles supportés sont HTTP, HTTPS, FTP, FTPS et SFTP.`)
+    throw new Error(`Unsupported protocol "${url.protocol}": supported protocols are HTTP, HTTPS, FTP, FTPS and SFTP.`)
   }
   return decodeURIComponent(path.basename(url.pathname))
 }

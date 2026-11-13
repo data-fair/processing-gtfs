@@ -32,8 +32,8 @@ export const buildStopTimesIndex = async (
   options: { collectStopRoutes: boolean },
   log: LogFunctions
 ): Promise<StopTimesIndex> => {
-  const file = requireFile(dir, 'stop_times.txt', 'les horaires')
-  await log.info('Indexation de stop_times.txt')
+  const file = requireFile(dir, 'stop_times.txt', 'the stop times')
+  await log.info('Indexing stop_times.txt')
 
   const bounds = new Map<string, { minSeq: number, maxSeq: number, origin: string, destination: string, anchor?: number }>()
   const stopRoutes = options.collectStopRoutes ? new Map<string, Set<string>>() : undefined
@@ -86,8 +86,8 @@ export const writeStopTimes = async (
   outFile: string,
   log: LogFunctions
 ) => {
-  const file = requireFile(dir, 'stop_times.txt', 'les horaires')
-  await log.info('Écriture de stop_times.csv')
+  const file = requireFile(dir, 'stop_times.txt', 'the stop times')
+  await log.info('Writing stop_times.csv')
 
   let expandedTrips = 0
   let expandedRows = 0
@@ -155,6 +155,6 @@ export const writeStopTimes = async (
   )
 
   if (expandedRows) {
-    await log.info(`frequencies.txt : ${expandedTrips} passages de référence déployés en ${expandedRows} passages réels.`)
+    await log.info(`frequencies.txt: ${expandedTrips} template trips expanded into ${expandedRows} actual stop times.`)
   }
 }

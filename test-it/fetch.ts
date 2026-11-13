@@ -70,7 +70,7 @@ describe('fetchFTP', () => {
     }
     await assert.rejects(
       () => fetchFTP(new URL('ftp://ftp.example.fr/absent.zip'), {}, '/tmp/gtfs.zip', fakeClient),
-      (err: any) => err instanceof FileNotFoundError && /introuvable/.test(err.message)
+      (err: any) => err instanceof FileNotFoundError && /File not found/.test(err.message)
     )
   })
 
@@ -87,7 +87,7 @@ describe('fetchFile', () => {
   it('rejette un protocole inconnu en listant FTP et FTPS', async () => {
     await assert.rejects(
       () => fetchFile(new URL('gopher://example.fr/gtfs.zip'), {}, '/tmp/gtfs.zip', {} as any),
-      /FTP, FTPS et SFTP/
+      /FTP, FTPS and SFTP/
     )
   })
 })

@@ -30,7 +30,7 @@ export async function runCommand (cmd: string, args: string[], options: SpawnOpt
       debug('stdout', stdout)
       debug('stderr', stderr)
       if (code === 0) resolve({ stdout, stderr })
-      else reject(new Error(stderr || `${cmd} en échec avec le code ${code}`))
+      else reject(new Error(stderr || `${cmd} failed with exit code ${code}`))
     })
   })
 }

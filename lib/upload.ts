@@ -4,7 +4,7 @@ import path from 'node:path'
 import util from 'node:util'
 import fs from 'fs-extra'
 import FormData from 'form-data'
-import { REFRESHABLE_PROPS, RESOURCE_TITLES, type ResourceKey, type SchemaProperty } from './schemas.ts'
+import { REFRESHABLE_PROPS, RESOURCE_LOG_NAMES, RESOURCE_TITLES, type ResourceKey, type SchemaProperty } from './schemas.ts'
 import { displayBytes } from './download.ts'
 import { dfRetry, errorData, errorStatus } from './retry.ts'
 
@@ -20,7 +20,7 @@ export const REALTIME_ATTACHMENT_NAME = 'gtfs-rt.protobuf'
 export const describeError = (err: any) => {
   const detail = errorData(err)
   const body = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : ''
-  return body ? `${err.message} : ${body}` : err.message
+  return body ? `${err.message}: ${body}` : err.message
 }
 
 /**
@@ -32,7 +32,7 @@ const sendForm = async (axios: AxiosInstance, url: string, buildForm: () => Form
     const formData = buildForm()
     const getLength = util.promisify(formData.getLength).bind(formData)
     const contentLength = await getLength()
-    await log.info(`Envoi de ${displayBytes(contentLength)}`)
+    await log.info(`Sending ${displayBytes(contentLength)}`)
     return await axios({
       method: 'post',
       url,
@@ -52,7 +52,7 @@ export const createMetadataDataset = async (axios: AxiosInstance, title: string,
   // license, description and origin are deliberately left alone: they belong to whoever
   // publishes the data, and overwriting them on every run silently destroys their work
   const dataset = (await dfRetry(() => axios.post('api/v1/datasets', { title, isMetaOnly: true }), log, { label: 'POST api/v1/datasets', creates: true })).data
-  await log.info(`Jeu de données créé : ${dataset.title} (${dataset.id})`)
+  await log.info(`Dataset created: ${dataset.title} (${dataset.id})`)
   return { key: 'metadata', id: dataset.id, title: dataset.title }
 }
 
@@ -72,7 +72,7 @@ export const createDataDataset = async (
     return formData
   }
   const dataset = (await sendForm(axios, 'api/v1/datasets', buildForm, log, true)).data
-  await log.info(`Jeu de données créé : ${dataset.title} (${dataset.id})`)
+  await log.info(`Dataset created: ${dataset.title} (${dataset.id})`)
   return { key, id: dataset.id, title: dataset.title }
 }
 
@@ -81,7 +81,7 @@ export const assertDatasetExists = async (axios: AxiosInstance, ref: DatasetRef)
     return (await axios.get(`api/v1/datasets/${ref.id}`)).data
   } catch (err: any) {
     if (errorStatus(err) === 404) {
-      throw new Error(`Le jeu de données "${RESOURCE_TITLES[ref.key]}" est introuvable (id="${ref.id}"). Corrigez la configuration : il ne sera pas recréé automatiquement, pour ne pas produire de doublon.`)
+      throw new Error(`The ${RESOURCE_LOG_NAMES[ref.key]} dataset was not found (id="${ref.id}"). Fix the configuration: it is not recreated automatically, so as not to produce a duplicate.`)
     }
     throw new Error(describeError(err))
   }
@@ -121,16 +121,16 @@ export const refreshSchemaLabels = async (
   })
 
   if (!changed) return
-  await log.info(`Rafraîchissement des libellés de "${ref.title}"`)
+  await log.info(`Refreshing the column labels of "${ref.title}"`)
   try {
     await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { schema: merged }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
   } catch (err: any) {
-    throw new Error(`Échec du rafraîchissement du schéma de "${ref.title}" : ${describeError(err)}`)
+    throw new Error(`Failed to refresh the schema of "${ref.title}": ${describeError(err)}`)
   }
 }
 
 export const uploadData = async (axios: AxiosInstance, ref: DatasetRef, filePath: string, log: LogFunctions) => {
-  await log.info(`Mise à jour de "${ref.title}"`)
+  await log.info(`Updating "${ref.title}"`)
   const buildForm = () => {
     const formData = new FormData()
     formData.append('file', fs.createReadStream(filePath), { filename: path.basename(filePath) })
@@ -139,14 +139,14 @@ export const uploadData = async (axios: AxiosInstance, ref: DatasetRef, filePath
   try {
     await sendForm(axios, `api/v1/datasets/${ref.id}`, buildForm, log)
   } catch (err: any) {
-    throw new Error(`Échec de l'envoi des données vers "${ref.title}" : ${describeError(err)}`)
+    throw new Error(`Failed to send the data to "${ref.title}": ${describeError(err)}`)
   }
 }
 
 export const uploadAttachments = async (axios: AxiosInstance, ref: DatasetRef, files: string[], log: LogFunctions) => {
   for (const filePath of files) {
     const name = path.basename(filePath)
-    await log.info(`Chargement de la pièce jointe ${name}`)
+    await log.info(`Uploading the attachment ${name}`)
     try {
       const buildForm = () => {
         const formData = new FormData()
@@ -171,7 +171,7 @@ export const uploadAttachments = async (axios: AxiosInstance, ref: DatasetRef, f
       })
       await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { attachments }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
     } catch (err: any) {
-      throw new Error(`Échec du chargement de la pièce jointe ${name} : ${describeError(err)}`)
+      throw new Error(`Failed to upload the attachment ${name}: ${describeError(err)}`)
     }
   }
 }
@@ -183,7 +183,7 @@ export const uploadAttachments = async (axios: AxiosInstance, ref: DatasetRef, f
  */
 export const uploadRealtimeAttachment = async (axios: AxiosInstance, ref: DatasetRef, url: string, log: LogFunctions) => {
   const name = REALTIME_ATTACHMENT_NAME
-  await log.info(`Déclaration du flux temps réel ${url} comme pièce jointe distante ${name}`)
+  await log.info(`Declaring the realtime feed ${url} as the remote attachment ${name}`)
   try {
     const dataset = (await axios.get(`api/v1/datasets/${ref.id}`)).data
     const attachments = dataset.attachments ?? []
@@ -198,7 +198,7 @@ export const uploadRealtimeAttachment = async (axios: AxiosInstance, ref: Datase
     })
     await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { attachments }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
   } catch (err: any) {
-    throw new Error(`Échec de la déclaration de la pièce jointe distante ${name} : ${describeError(err)}`)
+    throw new Error(`Failed to declare the remote attachment ${name}: ${describeError(err)}`)
   }
 }
 
@@ -222,8 +222,8 @@ export const syncRelatedDatasets = async (axios: AxiosInstance, refs: DatasetRef
       if (JSON.stringify(current) === JSON.stringify(related)) continue
       await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { relatedDatasets: related }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
     } catch (err: any) {
-      throw new Error(`Échec de la mise à jour des jeux liés de "${ref.title}" : ${describeError(err)}`)
+      throw new Error(`Failed to update the related datasets of "${ref.title}": ${describeError(err)}`)
     }
   }
-  await log.info(`Jeux liés mis à jour sur ${refs.length} jeux de données`)
+  await log.info(`Related datasets updated on ${refs.length} datasets`)
 }

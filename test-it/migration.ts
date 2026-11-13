@@ -64,7 +64,7 @@ describe('migration depuis la configuration héritée', () => {
     const config: any = { datasetMode: 'update', dataset: { id: 'disparu' } }
     await assert.rejects(
       () => migrateLegacyConfig(config, fakeAxios({}), noopLog, async () => {}),
-      /Aucun jeu de données n'a été retrouvé/
+      /No dataset was found/
     )
   })
 

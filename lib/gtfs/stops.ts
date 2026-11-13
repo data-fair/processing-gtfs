@@ -8,7 +8,7 @@ export const writeStops = async (
   outFile: string,
   log: LogFunctions
 ) => {
-  await log.info('Écriture de stops.geojson')
+  await log.info('Writing stops.geojson')
 
   let skipped = 0
   function * features (): Generator<Feature> {
@@ -38,5 +38,5 @@ export const writeStops = async (
   }
 
   await writeFeatureCollection(outFile, features())
-  if (skipped) await log.warning(`${skipped} arrêts sans coordonnées ont été ignorés.`)
+  if (skipped) await log.warning(`${skipped} stops without coordinates were skipped.`)
 }

@@ -69,7 +69,7 @@ describe('pièce jointe GTFS-RT', () => {
 
     await assert.rejects(
       () => uploadRealtimeAttachment(axios, ref, 'https://exemple.invalid/rt', noopLog),
-      /Échec de la déclaration de la pièce jointe distante.*integrity/
+      /Failed to declare the remote attachment.*integrity/
     )
   })
 })

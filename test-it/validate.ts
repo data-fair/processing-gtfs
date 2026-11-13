@@ -96,12 +96,12 @@ describe('logValidation', () => {
     const { lines, log } = recordingLog()
     await logValidation(fixture as ValidatorResult, summarize(fixture as ValidatorResult), log)
     assert.equal(lines.step.length, 0)
-    assert.ok(lines.info.some(msg => msg.includes('0 anomalies fatales, 1 erreurs, 181 avertissements, 4 informations')))
-    assert.ok(lines.info.some(msg => msg.includes('du 2026-01-01 au 2026-12-31')))
-    assert.ok(lines.info.some(msg => msg.includes('Réseaux : Réseau Test')))
-    assert.ok(lines.info.some(msg => msg.includes('Modes : bus, tramway')))
-    assert.ok(lines.info.includes('IdNotAscii (Warning) : 171'))
-    assert.ok(lines.info.includes('MissingName (Error) : 1'))
+    assert.ok(lines.info.some(msg => msg.includes('0 fatal issues, 1 errors, 181 warnings, 4 information notices')))
+    assert.ok(lines.info.some(msg => msg.includes('from 2026-01-01 to 2026-12-31')))
+    assert.ok(lines.info.some(msg => msg.includes('Networks: Réseau Test')))
+    assert.ok(lines.info.some(msg => msg.includes('Modes: bus, tramway')))
+    assert.ok(lines.info.includes('IdNotAscii (Warning): 171'))
+    assert.ok(lines.info.includes('MissingName (Error): 1'))
     // détail tronqué à 3 entrées par type alors que le type en compte 171
     assert.equal(lines.debug.filter(msg => msg.startsWith('IdNotAscii')).length, 2)
   })
@@ -109,12 +109,12 @@ describe('logValidation', () => {
   it('classe les types par sévérité puis par nombre décroissant', async () => {
     const { lines, log } = recordingLog()
     await logValidation({ metadata: { issues_count: fixture.metadata.issues_count }, validations: fixture.validations }, summarize({ metadata: { issues_count: fixture.metadata.issues_count }, validations: fixture.validations }), log)
-    const typeLines = lines.info.filter(msg => / \((Fatal|Error|Warning|Information)\) : /.test(msg))
+    const typeLines = lines.info.filter(msg => / \((Fatal|Error|Warning|Information)\): /.test(msg))
     assert.deepEqual(typeLines, [
-      'MissingName (Error) : 1',
-      'IdNotAscii (Warning) : 171',
-      'NullDuration (Warning) : 10',
-      'UnusedStop (Information) : 4'
+      'MissingName (Error): 1',
+      'IdNotAscii (Warning): 171',
+      'NullDuration (Warning): 10',
+      'UnusedStop (Information): 4'
     ])
   })
 

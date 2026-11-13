@@ -14,8 +14,8 @@ export const writeShapes = async (
   outFile: string,
   log: LogFunctions
 ) => {
-  const file = requireFile(dir, 'shapes.txt', 'les tracés')
-  await log.info('Écriture de shapes.geojson')
+  const file = requireFile(dir, 'shapes.txt', 'the shapes')
+  await log.info('Writing shapes.geojson')
 
   const shapes = new Map<string, ShapePoint[]>()
   let index = 0
@@ -66,5 +66,5 @@ export const writeShapes = async (
   }
 
   await writeFeatureCollection(outFile, features())
-  if (orphans) await log.warning(`${orphans} tracés ne sont rattachés à aucune ligne.`)
+  if (orphans) await log.warning(`${orphans} shapes are not linked to any route.`)
 }

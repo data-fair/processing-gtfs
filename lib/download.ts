@@ -6,13 +6,13 @@ import { fetchFile, type SourceCredentials } from './fetch.ts'
 import { runCommand } from './spawn-process.ts'
 
 export const displayBytes = (size: number) => {
-  const units = [[1, 'octets'], [1e3, 'ko'], [1e6, 'Mo'], [1e9, 'Go'], [1e12, 'To']] as const
+  const units = [[1, 'bytes'], [1e3, 'kB'], [1e6, 'MB'], [1e9, 'GB'], [1e12, 'TB']] as const
   const abs = Math.abs(size)
-  if (abs === 0) return '0 octets'
+  if (abs === 0) return '0 bytes'
   for (let i = units.length - 1; i >= 0; i--) {
-    if (abs >= units[i][0]) return (abs / units[i][0]).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' ' + units[i][1]
+    if (abs >= units[i][0]) return (abs / units[i][0]).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ' + units[i][1]
   }
-  return `${abs} octets`
+  return `${abs} bytes`
 }
 
 /**
@@ -27,10 +27,10 @@ export const fetchZip = async (
   log: LogFunctions
 ): Promise<string> => {
   const url = new URL(rawUrl)
-  await log.step('Téléchargement de l\'archive GTFS')
-  await log.info(`Source : ${url.origin}${url.pathname}`)
+  await log.step('Downloading the GTFS archive')
+  await log.info(`Source: ${url.origin}${url.pathname}`)
   if (url.protocol === 'ftp:') {
-    await log.warning('FTP en clair : les identifiants transitent sans chiffrement, préférez FTPS ou SFTP quand c\'est possible.')
+    await log.warning('Plain FTP: credentials travel unencrypted, prefer FTPS or SFTP when possible.')
   }
 
   const zipPath = path.join(tmpDir, 'gtfs.zip')
@@ -44,7 +44,7 @@ export const fetchZip = async (
   await fs.close(fd)
 
   const { size } = await fs.stat(zipPath)
-  await log.info(`Archive téléchargée (${displayBytes(size)})`)
+  await log.info(`Archive downloaded (${displayBytes(size)})`)
   return zipPath
 }
 
@@ -69,7 +69,7 @@ export const extractZip = async (zipPath: string, tmpDir: string, log: LogFuncti
   await removeSymlinks(gtfsDir)
 
   const files = (await fs.readdir(gtfsDir)).filter(f => f.endsWith('.txt'))
-  if (!files.length) throw new Error('L\'archive ne contient aucun fichier GTFS (.txt).')
-  await log.info(`Fichiers GTFS extraits : ${files.sort().join(', ')}`)
+  if (!files.length) throw new Error('The archive contains no GTFS file (.txt).')
+  await log.info(`${files.length} GTFS files extracted: ${files.sort().join(', ')}`)
   return gtfsDir
 }

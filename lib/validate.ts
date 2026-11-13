@@ -96,10 +96,10 @@ export const summarize = (result: ValidatorResult): ValidationSummary => {
 }
 
 const SEVERITY_LABELS: Record<Severity, string> = {
-  Fatal: 'anomalies fatales',
-  Error: 'erreurs',
-  Warning: 'avertissements',
-  Information: 'informations'
+  Fatal: 'fatal issues',
+  Error: 'errors',
+  Warning: 'warnings',
+  Information: 'information notices'
 }
 
 const SEVERITY_ORDER: Severity[] = ['Fatal', 'Error', 'Warning', 'Information']
@@ -113,16 +113,16 @@ export const logValidation = async (result: ValidatorResult, summary: Validation
   const counts = SEVERITY_ORDER
     .map(severity => `${summary.counts[severity]} ${SEVERITY_LABELS[severity]}`)
     .join(', ')
-  await log.info(`Anomalies détectées : ${counts}`)
+  await log.info(`Issues found: ${counts}`)
 
   if (summary.startDate || summary.endDate) {
-    await log.info(`Période de validité : du ${summary.startDate ?? '?'} au ${summary.endDate ?? '?'}`)
+    await log.info(`Validity period: from ${summary.startDate ?? '?'} to ${summary.endDate ?? '?'}`)
   }
   if (summary.networks.length) {
-    await log.info(`Réseaux : ${summary.networks.join(', ')}`)
+    await log.info(`Networks: ${summary.networks.join(', ')}`)
   }
   if (summary.modes.length) {
-    await log.info(`Modes : ${summary.modes.join(', ')}`)
+    await log.info(`Modes: ${summary.modes.join(', ')}`)
   }
 
   const validations = result.validations ?? {}
@@ -135,10 +135,10 @@ export const logValidation = async (result: ValidatorResult, summary: Validation
     const issues = validations[type]
     const severity = issues[0]?.severity ?? 'Information'
     const total = result.metadata?.issues_count?.[type] ?? issues.length
-    await log.info(`${type} (${severity}) : ${total}`)
+    await log.info(`${type} (${severity}): ${total}`)
     for (const issue of issues.slice(0, 3)) {
       const target = [issue.object_type, issue.object_id, issue.object_name].filter(Boolean).join(' ')
-      await log.debug(`${type}${target ? ` — ${target}` : ''}${issue.details ? ` : ${issue.details}` : ''}`)
+      await log.debug(`${type}${target ? ` — ${target}` : ''}${issue.details ? `: ${issue.details}` : ''}`)
     }
   }
 }

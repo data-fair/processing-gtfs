@@ -23,6 +23,14 @@ export const RESOURCE_TITLES: Record<ResourceKey, string> = {
   shapes: 'tracés'
 }
 
+/** English names of the roles, for the run log only (dataset titles keep RESOURCE_TITLES). */
+export const RESOURCE_LOG_NAMES: Record<ResourceKey, string> = {
+  metadata: 'metadata',
+  stops: 'stops',
+  'stop-times': 'stop times',
+  shapes: 'shapes'
+}
+
 /** The file each data resource is built from, relative to the processing tmp dir. */
 export const RESOURCE_FILES: Record<Exclude<ResourceKey, 'metadata'>, string> = {
   stops: 'stops.geojson',

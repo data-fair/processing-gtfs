@@ -10,7 +10,7 @@ export const hasFile = (dir: string, name: string) => fs.existsSync(gtfsPath(dir
 export const requireFile = (dir: string, name: string, reason: string) => {
   const file = gtfsPath(dir, name)
   if (!fs.existsSync(file)) {
-    throw new Error(`Le fichier ${name} est absent de l'archive GTFS, il est nécessaire pour produire ${reason}.`)
+    throw new Error(`${name} is missing from the GTFS archive, it is required to produce ${reason}.`)
   }
   return file
 }
@@ -135,7 +135,7 @@ export const toCoordinate = (value: string | undefined): number | undefined => {
 export const routeName = (route?: RouteRef) => route ? (route.route_short_name || route.route_long_name) : ''
 
 export const loadRoutes = async (dir: string): Promise<Map<string, RouteRef>> => {
-  const file = requireFile(dir, 'routes.txt', 'les lignes')
+  const file = requireFile(dir, 'routes.txt', 'the routes')
   const routes = new Map<string, RouteRef>()
   for await (const line of iterCsv(file)) {
     routes.set(line.route_id, {
@@ -151,7 +151,7 @@ export const loadRoutes = async (dir: string): Promise<Map<string, RouteRef>> =>
 }
 
 export const loadStops = async (dir: string): Promise<Map<string, StopRef>> => {
-  const file = requireFile(dir, 'stops.txt', 'les arrêts')
+  const file = requireFile(dir, 'stops.txt', 'the stops')
   const stops = new Map<string, StopRef>()
   for await (const line of iterCsv(file)) {
     stops.set(line.stop_id, {
@@ -244,9 +244,9 @@ export const loadCalendar = async (dir: string, log?: LogFunctions): Promise<Map
   }
 
   if (!hasCalendar && !hasDates) {
-    await log?.warning('Ni calendar.txt ni calendar_dates.txt : les jours de circulation et la période de validité des horaires resteront vides.')
+    await log?.warning('Neither calendar.txt nor calendar_dates.txt: the days of operation and the validity period of the stop times will stay empty.')
   } else if (!hasCalendar) {
-    await log?.info(`calendar.txt est absent : les jours de circulation sont déduits des ${addedDates} dates ajoutées par calendar_dates.txt.`)
+    await log?.info(`calendar.txt is missing: the days of operation are derived from the ${addedDates} dates added by calendar_dates.txt.`)
   }
 
   const calendar = new Map<string, CalendarRef>()
