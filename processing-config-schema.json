@@ -10,13 +10,25 @@
       "properties": {
         "url": {
           "type": "string",
-          "title": "URL d'accès à l'archive GTFS",
-          "description": "Les protocoles supportés sont HTTP, HTTPS, FTP, FTPS et SFTP. Le FTPS implicite utilise le port 990, sinon le FTPS explicite s'applique. Seul le mode passif est supporté pour FTP/FTPS."
+          "title": "GTFS archive URL",
+          "x-i18n-title": {
+            "fr": "URL d'accès à l'archive GTFS"
+          },
+          "description": "Supported protocols are HTTP, HTTPS, FTP, FTPS and SFTP. Implicit FTPS uses port 990, explicit FTPS applies otherwise. FTP/FTPS only supports passive mode.",
+          "x-i18n-description": {
+            "fr": "Les protocoles supportés sont HTTP, HTTPS, FTP, FTPS et SFTP. Le FTPS implicite utilise le port 990, sinon le FTPS explicite s'applique. Seul le mode passif est supporté pour FTP/FTPS."
+          }
         },
         "username": {
           "type": "string",
-          "title": "Utilisateur",
-          "description": "Laissez vide pour un accès FTP anonyme.",
+          "title": "User",
+          "x-i18n-title": {
+            "fr": "Utilisateur"
+          },
+          "description": "Leave empty for anonymous FTP access.",
+          "x-i18n-description": {
+            "fr": "Laissez vide pour un accès FTP anonyme."
+          },
           "layout": {
             "props": {
               "autocomplete": "suppress",
@@ -26,7 +38,10 @@
         },
         "password": {
           "type": "string",
-          "title": "Mot de passe",
+          "title": "Password",
+          "x-i18n-title": {
+            "fr": "Mot de passe"
+          },
           "layout": {
             "props": {
               "type": "password",
@@ -36,8 +51,14 @@
         },
         "sshKey": {
           "type": "string",
-          "title": "Clé privée SSH",
-          "description": "Alternative au mot de passe pour une source SFTP.",
+          "title": "SSH private key",
+          "x-i18n-title": {
+            "fr": "Clé privée SSH"
+          },
+          "description": "Alternative to the password for an SFTP source.",
+          "x-i18n-description": {
+            "fr": "Alternative au mot de passe pour une source SFTP."
+          },
           "layout": {
             "if": "parent.data.url && parent.data.url.startsWith('sftp:')",
             "props": {
@@ -49,28 +70,49 @@
       }
     },
     {
-      "title": "Traitement",
+      "title": "Processing",
+      "x-i18n-title": {
+        "fr": "Traitement"
+      },
       "properties": {
         "mode": {
           "type": "string",
-          "title": "Mode du traitement",
-          "description": "« Valider uniquement » contrôle l'archive et écrit le résumé dans le journal, sans produire de jeu de données. « Importer » conserve le comportement habituel.",
+          "title": "Processing mode",
+          "x-i18n-title": {
+            "fr": "Mode du traitement"
+          },
+          "description": "\"Validate only\" checks the archive and writes the summary to the log, without producing any dataset. \"Import\" keeps the usual behaviour.",
+          "x-i18n-description": {
+            "fr": "« Valider uniquement » contrôle l'archive et écrit le résumé dans le journal, sans produire de jeu de données. « Importer » conserve le comportement habituel."
+          },
           "default": "import",
           "oneOf": [
             {
               "const": "import",
-              "title": "Importer les données dans des jeux de données"
+              "title": "Import the data into datasets",
+              "x-i18n-title": {
+                "fr": "Importer les données dans des jeux de données"
+              }
             },
             {
               "const": "validate",
-              "title": "Valider uniquement l'archive"
+              "title": "Validate the archive only",
+              "x-i18n-title": {
+                "fr": "Valider uniquement l'archive"
+              }
             }
           ]
         },
         "validationEnabled": {
           "type": "boolean",
-          "title": "Valider l'archive avant l'import",
-          "description": "Le résumé de la validation est écrit dans le journal du traitement, l'import se poursuit.",
+          "title": "Validate the archive before the import",
+          "x-i18n-title": {
+            "fr": "Valider l'archive avant l'import"
+          },
+          "description": "The validation summary is written to the processing log, and the import goes on.",
+          "x-i18n-description": {
+            "fr": "Le résumé de la validation est écrit dans le journal du traitement, l'import se poursuit."
+          },
           "default": true,
           "layout": {
             "if": "rootData.mode !== 'validate'"
@@ -78,8 +120,14 @@
         },
         "failOnError": {
           "type": "boolean",
-          "title": "Échouer si l'archive contient des anomalies",
-          "description": "Interrompt le traitement en cas d'anomalies fatales ou d'erreurs. Sinon le résumé est seulement écrit dans le journal.",
+          "title": "Fail if the archive contains issues",
+          "x-i18n-title": {
+            "fr": "Échouer si l'archive contient des anomalies"
+          },
+          "description": "Stops the processing on fatal issues or errors. Otherwise the summary is only written to the log.",
+          "x-i18n-description": {
+            "fr": "Interrompt le traitement en cas d'anomalies fatales ou d'erreurs. Sinon le résumé est seulement écrit dans le journal."
+          },
           "default": false,
           "layout": {
             "if": "rootData.mode !== 'validate' && rootData.validationEnabled !== false"
@@ -87,8 +135,14 @@
         },
         "validatorUrl": {
           "type": "string",
-          "title": "URL du service de validation",
-          "description": "Service compatible [transport-validator](https://github.com/etalab/transport-validator). Par défaut l'instance publique de transport.data.gouv.fr : l'archive lui est envoyée sans authentification, endpoint non documenté et sans SLA.",
+          "title": "Validation service URL",
+          "x-i18n-title": {
+            "fr": "URL du service de validation"
+          },
+          "description": "A [transport-validator](https://github.com/etalab/transport-validator) compatible service. Defaults to the public instance of transport.data.gouv.fr: the archive is sent to it without authentication, through an undocumented endpoint with no SLA.",
+          "x-i18n-description": {
+            "fr": "Service compatible [transport-validator](https://github.com/etalab/transport-validator). Par défaut l'instance publique de transport.data.gouv.fr : l'archive lui est envoyée sans authentification, endpoint non documenté et sans SLA."
+          },
           "default": "https://validation.transport.data.gouv.fr/validate",
           "layout": {
             "if": "rootData.mode === 'validate' || rootData.validationEnabled !== false"
@@ -96,8 +150,14 @@
         },
         "maxIssues": {
           "type": "number",
-          "title": "Anomalies détaillées maximum par type",
-          "description": "Nombre d'anomalies renvoyées en détail par type. Les compteurs, eux, restent exhaustifs.",
+          "title": "Maximum detailed issues per type",
+          "x-i18n-title": {
+            "fr": "Anomalies détaillées maximum par type"
+          },
+          "description": "Number of issues returned in detail for each type. The counters remain exhaustive.",
+          "x-i18n-description": {
+            "fr": "Nombre d'anomalies renvoyées en détail par type. Les compteurs, eux, restent exhaustifs."
+          },
           "default": 1000,
           "layout": {
             "if": "rootData.mode === 'validate' || rootData.validationEnabled !== false"
@@ -106,7 +166,10 @@
       }
     },
     {
-      "title": "Jeux de données",
+      "title": "Datasets",
+      "x-i18n-title": {
+        "fr": "Jeux de données"
+      },
       "layout": {
         "if": "rootData.mode !== 'validate'"
       },
@@ -122,7 +185,7 @@
             "object",
             "null"
           ],
-          "description": "DEPRECATED — compatibilité v0.3.10, à retirer à la prochaine majeure. Jeu de métadonnées unique de la version publiée, repris au premier lancement par migrateLegacyConfig puis laissé à null. Déclaré uniquement pour que le formulaire ne le supprime pas (removeAdditional) avant que la reprise ait eu lieu.",
+          "description": "DEPRECATED, v0.3.10 compatibility, to remove with the next major. Single metadata dataset of the published version, taken over on the first run by migrateLegacyConfig then left null. Declared only so that the form does not remove it (removeAdditional) before the takeover happened.",
           "layout": "none",
           "properties": {
             "id": {
@@ -154,7 +217,11 @@
             },
             "oneOf": [
               {
-                "title": "Créer les jeux de données",
+                "title": "Datasets creation",
+                "x-i18n-title": {
+                  "fr": "Créer les jeux de données",
+                  "en": "Create the datasets"
+                },
                 "required": [
                   "datasetMode"
                 ],
@@ -165,14 +232,26 @@
                   },
                   "datasetTitle": {
                     "type": "string",
-                    "title": "Titre de base des jeux de données",
+                    "title": "Base title of the datasets",
+                    "x-i18n-title": {
+                      "fr": "Titre de base des jeux de données"
+                    },
                     "default": "GTFS",
-                    "description": "Le jeu de métadonnées porte ce titre, les autres le font suivre de leur rôle, par exemple « GTFS - arrêts ». Les jeux ne sont créés qu'une fois : la configuration bascule ensuite en mise à jour."
+                    "description": "The metadata dataset takes this title, the others append their role to it, for example \"GTFS - arrêts\". The datasets are only created once: the configuration then switches to update.",
+                    "x-i18n-description": {
+                      "fr": "Le jeu de métadonnées porte ce titre, les autres le font suivre de leur rôle, par exemple « GTFS - arrêts ». Les jeux ne sont créés qu'une fois : la configuration bascule ensuite en mise à jour."
+                    }
                   },
                   "resources": {
                     "type": "array",
-                    "title": "Jeux de données à produire",
-                    "description": "Seules les données sélectionnées sont lues dans l'archive GTFS.",
+                    "title": "Datasets to produce",
+                    "x-i18n-title": {
+                      "fr": "Jeux de données à produire"
+                    },
+                    "description": "Only the selected data is read from the GTFS archive.",
+                    "x-i18n-description": {
+                      "fr": "Seules les données sélectionnées sont lues dans l'archive GTFS."
+                    },
                     "default": [
                       "metadata",
                       "stops",
@@ -186,19 +265,31 @@
                       "oneOf": [
                         {
                           "const": "metadata",
-                          "title": "Métadonnées"
+                          "title": "Metadata",
+                          "x-i18n-title": {
+                            "fr": "Métadonnées"
+                          }
                         },
                         {
                           "const": "stops",
-                          "title": "Arrêts"
+                          "title": "Stops",
+                          "x-i18n-title": {
+                            "fr": "Arrêts"
+                          }
                         },
                         {
                           "const": "stop-times",
-                          "title": "Horaires"
+                          "title": "Stop times",
+                          "x-i18n-title": {
+                            "fr": "Horaires"
+                          }
                         },
                         {
                           "const": "shapes",
-                          "title": "Tracés"
+                          "title": "Shapes",
+                          "x-i18n-title": {
+                            "fr": "Tracés"
+                          }
                         }
                       ]
                     }
@@ -212,7 +303,7 @@
                   },
                   {
                     "deprecated": true,
-                    "description": "DEPRECATED — compatibilité v0.3.10, à retirer à la prochaine majeure. Reprise du titre imbriqué dans `dataset`, le temps que le premier lancement convertisse la configuration.",
+                    "description": "DEPRECATED, v0.3.10 compatibility, to remove with the next major. Takes over the title nested in `dataset`, until the first run converts the configuration.",
                     "required": [
                       "dataset"
                     ],
@@ -227,11 +318,20 @@
                   }
                 ],
                 "errorMessage": {
-                  "anyOf": "Donnez un titre de base aux jeux de données à créer."
+                  "anyOf": "Give a base title to the datasets to create."
+                },
+                "x-i18n-errorMessage": {
+                  "fr": {
+                    "anyOf": "Donnez un titre de base aux jeux de données à créer."
+                  }
                 }
               },
               {
-                "title": "Mettre à jour les jeux de données",
+                "title": "Datasets update",
+                "x-i18n-title": {
+                  "fr": "Mettre à jour les jeux de données",
+                  "en": "Update the datasets"
+                },
                 "required": [
                   "datasetMode"
                 ],
@@ -242,8 +342,14 @@
                   },
                   "datasets": {
                     "type": "array",
-                    "title": "Jeux de données à mettre à jour",
-                    "description": "Une ligne par donnée produite. Laisser une ligne sans jeu de données cesse de produire la donnée correspondante.",
+                    "title": "Datasets to update",
+                    "x-i18n-title": {
+                      "fr": "Jeux de données à mettre à jour"
+                    },
+                    "description": "One line per produced data. Leaving a line without a dataset stops producing the matching data.",
+                    "x-i18n-description": {
+                      "fr": "Une ligne par donnée produite. Laisser une ligne sans jeu de données cesse de produire la donnée correspondante."
+                    },
                     "default": [
                       {
                         "resource": "metadata"
@@ -284,23 +390,38 @@
                       "properties": {
                         "resource": {
                           "type": "string",
-                          "title": "Donnée",
+                          "title": "Data",
+                          "x-i18n-title": {
+                            "fr": "Donnée"
+                          },
                           "oneOf": [
                             {
                               "const": "metadata",
-                              "title": "Métadonnées"
+                              "title": "Metadata",
+                              "x-i18n-title": {
+                                "fr": "Métadonnées"
+                              }
                             },
                             {
                               "const": "stops",
-                              "title": "Arrêts"
+                              "title": "Stops",
+                              "x-i18n-title": {
+                                "fr": "Arrêts"
+                              }
                             },
                             {
                               "const": "stop-times",
-                              "title": "Horaires"
+                              "title": "Stop times",
+                              "x-i18n-title": {
+                                "fr": "Horaires"
+                              }
                             },
                             {
                               "const": "shapes",
-                              "title": "Tracés"
+                              "title": "Shapes",
+                              "x-i18n-title": {
+                                "fr": "Tracés"
+                              }
                             }
                           ],
                           "layout": {
@@ -311,7 +432,10 @@
                         },
                         "dataset": {
                           "type": "object",
-                          "title": "Jeu de données existant",
+                          "title": "Existing dataset",
+                          "x-i18n-title": {
+                            "fr": "Jeu de données existant"
+                          },
                           "required": [
                             "id"
                           ],
@@ -327,11 +451,17 @@
                           "properties": {
                             "id": {
                               "type": "string",
-                              "title": "Identifiant"
+                              "title": "Identifier",
+                              "x-i18n-title": {
+                                "fr": "Identifiant"
+                              }
                             },
                             "title": {
                               "type": "string",
-                              "title": "Titre"
+                              "title": "Title",
+                              "x-i18n-title": {
+                                "fr": "Titre"
+                              }
                             }
                           }
                         }
@@ -347,7 +477,7 @@
                   },
                   {
                     "deprecated": true,
-                    "description": "DEPRECATED — compatibilité v0.3.10, à retirer à la prochaine majeure. Reprise du jeu de métadonnées unique `dataset`, le temps que le premier lancement convertisse la configuration.",
+                    "description": "DEPRECATED, v0.3.10 compatibility, to remove with the next major. Takes over the single metadata dataset `dataset`, until the first run converts the configuration.",
                     "required": [
                       "dataset"
                     ],
@@ -362,13 +492,23 @@
                   }
                 ],
                 "errorMessage": {
-                  "anyOf": "Renseignez au moins un jeu de données à mettre à jour."
+                  "anyOf": "Fill in at least one dataset to update."
+                },
+                "x-i18n-errorMessage": {
+                  "fr": {
+                    "anyOf": "Renseignez au moins un jeu de données à mettre à jour."
+                  }
                 }
               }
             ]
           },
           "errorMessage": {
-            "if": "Complétez la configuration des jeux de données."
+            "if": "Complete the datasets configuration."
+          },
+          "x-i18n-errorMessage": {
+            "fr": {
+              "if": "Complétez la configuration des jeux de données."
+            }
           }
         },
         {
@@ -430,8 +570,14 @@
             "properties": {
               "realtimeUrl": {
                 "type": "string",
-                "title": "URL du flux GTFS-RT (VehiclePositions)",
-                "description": "Optionnel. Le flux est déclaré comme pièce jointe distante du jeu de métadonnées : les applications le téléchargent via le serveur data-fair, sans contrainte de CORS.",
+                "title": "GTFS-RT feed URL (VehiclePositions)",
+                "x-i18n-title": {
+                  "fr": "URL du flux GTFS-RT (VehiclePositions)"
+                },
+                "description": "Optional. The feed is declared as a remote attachment of the metadata dataset: applications download it through the data-fair server, with no CORS constraint.",
+                "x-i18n-description": {
+                  "fr": "Optionnel. Le flux est déclaré comme pièce jointe distante du jeu de métadonnées : les applications le téléchargent via le serveur data-fair, sans contrainte de CORS."
+                },
                 "format": "uri"
               }
             }
