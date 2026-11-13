@@ -27,12 +27,6 @@ export async function * iterCsv (file: string): AsyncGenerator<GtfsRow> {
   for await (const row of parser) yield row as GtfsRow
 }
 
-export const loadCsv = async (file: string): Promise<GtfsRow[]> => {
-  const rows: GtfsRow[] = []
-  for await (const row of iterCsv(file)) rows.push(row)
-  return rows
-}
-
 export interface RouteRef {
   route_id: string
   route_short_name: string
