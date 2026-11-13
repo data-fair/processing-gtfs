@@ -21,6 +21,7 @@ import {
   uploadRealtimeAttachment,
   type DatasetRef
 } from './upload.ts'
+import { errorStatus } from './retry.ts'
 
 let shouldBeStopped = false
 let validateController: AbortController | undefined
@@ -129,7 +130,7 @@ export const migrateLegacyConfig = async (
       refs.push({ key, id, title: live.title || id })
       await log.info(`${RESOURCE_TITLES[key]} : ${id}`)
     } catch (err: any) {
-      if (err.response?.status === 404) {
+      if (errorStatus(err) === 404) {
         await log.info(`${RESOURCE_TITLES[key]} : aucun jeu "${id}", ignoré`)
         continue
       }

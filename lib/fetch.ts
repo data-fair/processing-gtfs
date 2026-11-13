@@ -24,7 +24,10 @@ export class FileNotFoundError extends Error {
 }
 
 export const fetchHTTP = async (url: URL, credentials: SourceCredentials, tmpFile: string, axios: AxiosInstance) => {
-  const opts: AxiosRequestConfig = { responseType: 'stream', maxRedirects: 4 }
+  // the context's axios follows no redirect by default and has no timeout: a remote
+  // source needs both. The timeout covers the wait for the response and any idle
+  // period of the stream, not the whole download
+  const opts: AxiosRequestConfig = { responseType: 'stream', maxRedirects: 4, timeout: 60000 }
   if (credentials.username && credentials.password) {
     opts.auth = { username: credentials.username, password: credentials.password }
   }
@@ -32,7 +35,7 @@ export const fetchHTTP = async (url: URL, credentials: SourceCredentials, tmpFil
     const res = await axios.get(url.href, opts)
     await pipeline(res.data, fs.createWriteStream(tmpFile))
   } catch (err: any) {
-    if (err.response?.status === 404) throw new FileNotFoundError(`Fichier introuvable : ${url.href}`)
+    if ((err.status ?? err.response?.status) === 404) throw new FileNotFoundError(`Fichier introuvable : ${url.href}`)
     throw err
   }
 }

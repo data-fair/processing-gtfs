@@ -6,6 +6,7 @@ import fs from 'fs-extra'
 import FormData from 'form-data'
 import { REFRESHABLE_PROPS, RESOURCE_TITLES, type ResourceKey, type SchemaProperty } from './schemas.ts'
 import { displayBytes } from './download.ts'
+import { dfRetry, errorData, errorStatus } from './retry.ts'
 
 export interface DatasetRef {
   key: ResourceKey
@@ -17,23 +18,30 @@ export const REALTIME_ATTACHMENT_NAME = 'gtfs-rt.protobuf'
 
 /** Axios hides the reason given by data-fair inside response.data; JSON.stringify(err) drops it. */
 export const describeError = (err: any) => {
-  const detail = err.response?.data
+  const detail = errorData(err)
   const body = typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : ''
   return body ? `${err.message} : ${body}` : err.message
 }
 
-const sendForm = async (axios: AxiosInstance, url: string, formData: FormData, log: LogFunctions) => {
-  const getLength = util.promisify(formData.getLength).bind(formData)
-  const contentLength = await getLength()
-  await log.info(`Envoi de ${displayBytes(contentLength)}`)
-  return await axios({
-    method: 'post',
-    url,
-    data: formData,
-    maxContentLength: Infinity,
-    maxBodyLength: Infinity,
-    headers: { ...formData.getHeaders(), 'content-length': contentLength }
-  })
+/**
+ * POST a multipart form. `buildForm` is called on every attempt: the file streams it
+ * holds can only be read once.
+ */
+const sendForm = async (axios: AxiosInstance, url: string, buildForm: () => FormData, log: LogFunctions, creates = false) => {
+  return await dfRetry(async () => {
+    const formData = buildForm()
+    const getLength = util.promisify(formData.getLength).bind(formData)
+    const contentLength = await getLength()
+    await log.info(`Envoi de ${displayBytes(contentLength)}`)
+    return await axios({
+      method: 'post',
+      url,
+      data: formData,
+      maxContentLength: Infinity,
+      maxBodyLength: Infinity,
+      headers: { ...formData.getHeaders(), 'content-length': contentLength }
+    })
+  }, log, { label: `POST ${url}`, creates })
 }
 
 /** The metadata dataset stands for the whole GTFS: it keeps the base title, the others are suffixed by their role. */
@@ -43,7 +51,7 @@ export const datasetTitle = (baseTitle: string, key: ResourceKey) =>
 export const createMetadataDataset = async (axios: AxiosInstance, title: string, log: LogFunctions): Promise<DatasetRef> => {
   // license, description and origin are deliberately left alone: they belong to whoever
   // publishes the data, and overwriting them on every run silently destroys their work
-  const dataset = (await axios.post('api/v1/datasets', { title, isMetaOnly: true })).data
+  const dataset = (await dfRetry(() => axios.post('api/v1/datasets', { title, isMetaOnly: true }), log, { label: 'POST api/v1/datasets', creates: true })).data
   await log.info(`Jeu de données créé : ${dataset.title} (${dataset.id})`)
   return { key: 'metadata', id: dataset.id, title: dataset.title }
 }
@@ -56,11 +64,14 @@ export const createDataDataset = async (
   schema: SchemaProperty[],
   log: LogFunctions
 ): Promise<DatasetRef> => {
-  const formData = new FormData()
-  formData.append('title', title)
-  formData.append('schema', JSON.stringify(schema))
-  formData.append('file', fs.createReadStream(filePath), { filename: path.basename(filePath) })
-  const dataset = (await sendForm(axios, 'api/v1/datasets', formData, log)).data
+  const buildForm = () => {
+    const formData = new FormData()
+    formData.append('title', title)
+    formData.append('schema', JSON.stringify(schema))
+    formData.append('file', fs.createReadStream(filePath), { filename: path.basename(filePath) })
+    return formData
+  }
+  const dataset = (await sendForm(axios, 'api/v1/datasets', buildForm, log, true)).data
   await log.info(`Jeu de données créé : ${dataset.title} (${dataset.id})`)
   return { key, id: dataset.id, title: dataset.title }
 }
@@ -69,7 +80,7 @@ export const assertDatasetExists = async (axios: AxiosInstance, ref: DatasetRef)
   try {
     return (await axios.get(`api/v1/datasets/${ref.id}`)).data
   } catch (err: any) {
-    if (err.response?.status === 404) {
+    if (errorStatus(err) === 404) {
       throw new Error(`Le jeu de données "${RESOURCE_TITLES[ref.key]}" est introuvable (id="${ref.id}"). Corrigez la configuration : il ne sera pas recréé automatiquement, pour ne pas produire de doublon.`)
     }
     throw new Error(describeError(err))
@@ -112,7 +123,7 @@ export const refreshSchemaLabels = async (
   if (!changed) return
   await log.info(`Rafraîchissement des libellés de "${ref.title}"`)
   try {
-    await axios.patch(`api/v1/datasets/${ref.id}`, { schema: merged })
+    await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { schema: merged }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
   } catch (err: any) {
     throw new Error(`Échec du rafraîchissement du schéma de "${ref.title}" : ${describeError(err)}`)
   }
@@ -120,10 +131,13 @@ export const refreshSchemaLabels = async (
 
 export const uploadData = async (axios: AxiosInstance, ref: DatasetRef, filePath: string, log: LogFunctions) => {
   await log.info(`Mise à jour de "${ref.title}"`)
-  const formData = new FormData()
-  formData.append('file', fs.createReadStream(filePath), { filename: path.basename(filePath) })
+  const buildForm = () => {
+    const formData = new FormData()
+    formData.append('file', fs.createReadStream(filePath), { filename: path.basename(filePath) })
+    return formData
+  }
   try {
-    await sendForm(axios, `api/v1/datasets/${ref.id}`, formData, log)
+    await sendForm(axios, `api/v1/datasets/${ref.id}`, buildForm, log)
   } catch (err: any) {
     throw new Error(`Échec de l'envoi des données vers "${ref.title}" : ${describeError(err)}`)
   }
@@ -134,9 +148,12 @@ export const uploadAttachments = async (axios: AxiosInstance, ref: DatasetRef, f
     const name = path.basename(filePath)
     await log.info(`Chargement de la pièce jointe ${name}`)
     try {
-      const formData = new FormData()
-      formData.append('attachment', fs.createReadStream(filePath), { filename: name })
-      const response = await sendForm(axios, `api/v1/datasets/${ref.id}/metadata-attachments`, formData, log)
+      const buildForm = () => {
+        const formData = new FormData()
+        formData.append('attachment', fs.createReadStream(filePath), { filename: name })
+        return formData
+      }
+      const response = await sendForm(axios, `api/v1/datasets/${ref.id}/metadata-attachments`, buildForm, log)
 
       const dataset = (await axios.get(`api/v1/datasets/${ref.id}`)).data
       const attachments = dataset.attachments ?? []
@@ -152,7 +169,7 @@ export const uploadAttachments = async (axios: AxiosInstance, ref: DatasetRef, f
         // keep a title the user set on the dataset page
         title: previous.title || name
       })
-      await axios.patch(`api/v1/datasets/${ref.id}`, { attachments })
+      await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { attachments }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
     } catch (err: any) {
       throw new Error(`Échec du chargement de la pièce jointe ${name} : ${describeError(err)}`)
     }
@@ -179,7 +196,7 @@ export const uploadRealtimeAttachment = async (axios: AxiosInstance, ref: Datase
       targetUrl: url,
       title: previous.title || 'Flux GTFS-RT (VehiclePositions)'
     })
-    await axios.patch(`api/v1/datasets/${ref.id}`, { attachments })
+    await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { attachments }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
   } catch (err: any) {
     throw new Error(`Échec de la déclaration de la pièce jointe distante ${name} : ${describeError(err)}`)
   }
@@ -203,7 +220,7 @@ export const syncRelatedDatasets = async (axios: AxiosInstance, refs: DatasetRef
       const related = [...foreign, ...siblings]
       const current = dataset.relatedDatasets ?? []
       if (JSON.stringify(current) === JSON.stringify(related)) continue
-      await axios.patch(`api/v1/datasets/${ref.id}`, { relatedDatasets: related })
+      await dfRetry(() => axios.patch(`api/v1/datasets/${ref.id}`, { relatedDatasets: related }), log, { label: `PATCH api/v1/datasets/${ref.id}` })
     } catch (err: any) {
       throw new Error(`Échec de la mise à jour des jeux liés de "${ref.title}" : ${describeError(err)}`)
     }
