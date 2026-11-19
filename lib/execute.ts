@@ -22,6 +22,7 @@ import {
   type DatasetRef
 } from './upload.ts'
 import { errorStatus } from './retry.ts'
+import { attachToParent, partOfParent } from './fragments.ts'
 
 let shouldBeStopped = false
 let validateController: AbortController | undefined
@@ -265,16 +266,27 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   throwIfStopped()
 
   const refs: DatasetRef[] = []
+  // the metadata dataset and the datasets attached to it as fragments
+  const grouped = new Set<string>()
 
   if (create) {
     await log.step('Datasets creation')
+    // metadata comes first in RESOURCE_KEYS: the parent exists before its fragments
+    const group = config.groupDatasets === true && wanted.includes('metadata')
+    let metadataId: string | undefined
     for (const key of wanted) {
       throwIfStopped()
       const title = datasetTitle(baseDatasetTitle(config), key)
       if (key === 'metadata') {
-        refs.push(await createMetadataDataset(axios, title, log))
+        const ref = await createMetadataDataset(axios, title, log)
+        metadataId = ref.id
+        if (group) grouped.add(ref.id)
+        refs.push(ref)
       } else {
-        refs.push(await createDataDataset(axios, key, title, produced.get(key)!, SCHEMAS[key], log))
+        const partOf = group && metadataId ? partOfParent(metadataId) : undefined
+        const ref = await createDataDataset(axios, key, title, produced.get(key)!, SCHEMAS[key], log, partOf)
+        if (partOf) grouped.add(ref.id)
+        refs.push(ref)
       }
     }
     // recorded before anything else can fail: without this the next run would create
@@ -282,11 +294,21 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
     await patchConfig({ datasetMode: 'update', datasets: datasetsFromRefs(refs) } as any)
   } else {
     await log.step('Datasets update')
+    const metadataRef = configuredRefs.find(r => r.key === 'metadata')
+    // unchecked, or saved before the checkbox existed: the family is left as it is
+    const grouping = !!metadataRef && config.groupDatasets === true
+    // only links between two members of the group are dropped: the parent alone changes nothing
+    if (metadataRef) grouped.add(metadataRef.id)
     for (const ref of configuredRefs) {
       throwIfStopped()
       const live = await assertDatasetExists(axios, ref)
       const resolved: DatasetRef = { ...ref, title: live.title || ref.title }
       if (ref.key !== 'metadata') {
+        if (metadataRef) {
+          let isFragment = live.partOf?.type === 'dataset' && live.partOf.id === metadataRef.id
+          if (grouping && !isFragment) isFragment = await attachToParent(axios, live, metadataRef.id, log)
+          if (isFragment) grouped.add(ref.id)
+        }
         await refreshSchemaLabels(axios, resolved, SCHEMAS[ref.key as Exclude<ResourceKey, 'metadata'>], live, log)
         await uploadData(axios, resolved, produced.get(ref.key)!, log)
       }
@@ -306,7 +328,7 @@ export const run = async (context: ProcessingContext<ProcessingConfig>) => {
   throwIfStopped()
 
   await log.step('Related datasets')
-  await syncRelatedDatasets(axios, refs, log)
+  await syncRelatedDatasets(axios, refs, log, grouped)
 
   // no cleanup here: the worker creates tmpDir per run and removes it in a finally
   await log.info('Processing done.')

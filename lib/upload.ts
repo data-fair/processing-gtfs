@@ -7,6 +7,7 @@ import FormData from 'form-data'
 import { REFRESHABLE_PROPS, RESOURCE_LOG_NAMES, RESOURCE_TITLES, type ResourceKey, type SchemaProperty } from './schemas.ts'
 import { displayBytes } from './download.ts'
 import { dfRetry, errorData, errorStatus } from './retry.ts'
+import type { PartOf } from './fragments.ts'
 
 export interface DatasetRef {
   key: ResourceKey
@@ -62,12 +63,15 @@ export const createDataDataset = async (
   title: string,
   filePath: string,
   schema: SchemaProperty[],
-  log: LogFunctions
+  log: LogFunctions,
+  partOf?: PartOf
 ): Promise<DatasetRef> => {
   const buildForm = () => {
     const formData = new FormData()
     formData.append('title', title)
     formData.append('schema', JSON.stringify(schema))
+    // a multipart body carries object properties as JSON strings
+    if (partOf) formData.append('partOf', JSON.stringify(partOf))
     formData.append('file', fs.createReadStream(filePath), { filename: path.basename(filePath) })
     return formData
   }
@@ -208,12 +212,19 @@ export const uploadRealtimeAttachment = async (axios: AxiosInstance, ref: Datase
  * The title stored in a link is a snapshot: it does not follow a rename, a move to the
  * trash or a deletion, and data-fair says nothing. Rewriting the family links on every
  * run keeps them honest. Links the user added towards other datasets are preserved.
+ *
+ * `grouped`: ids of the metadata dataset and of its fragments. The parent's page
+ * already lists its fragments and a fragment's page leads back to it, so links between
+ * two members of the group would only repeat that: they are dropped. A member left out
+ * of the group (its attachment was refused) keeps its links, and the group links to it.
  */
-export const syncRelatedDatasets = async (axios: AxiosInstance, refs: DatasetRef[], log: LogFunctions) => {
+export const syncRelatedDatasets = async (axios: AxiosInstance, refs: DatasetRef[], log: LogFunctions, grouped: Set<string> = new Set()) => {
   if (refs.length < 2) return
   const familyIds = new Set(refs.map(r => r.id))
   for (const ref of refs) {
-    const siblings = refs.filter(r => r.id !== ref.id).map(r => ({ id: r.id, title: r.title }))
+    const siblings = refs
+      .filter(r => r.id !== ref.id && !(grouped.has(ref.id) && grouped.has(r.id)))
+      .map(r => ({ id: r.id, title: r.title }))
     try {
       const dataset = (await axios.get(`api/v1/datasets/${ref.id}`)).data
       const foreign = (dataset.relatedDatasets ?? []).filter((r: any) => !familyIds.has(r.id))
